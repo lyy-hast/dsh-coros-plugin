@@ -4,7 +4,7 @@
 
 登录在应用窗口内完成 —— 不弹系统浏览器、不跳外部应用、不需要手工粘贴令牌。
 
-> 当前版本 `1.0.5`。读取全部数据，写能力只有一处：「训练安排 → 详细」里的计划页可以把一份四周跑步计划创建到高驰账号里，写入前会先列出全部 16 节课、标出与已有计划重叠的日期，需要二次确认才真正写。`/coros-plan` 指令生成的新计划**只以文本形式返回**，不自动写入。
+> 当前版本 `1.0.7`。读取全部数据，写能力只有一处：「训练安排 → 详细」里的计划页可以把一份四周跑步计划创建到高驰账号里，写入前会先列出全部 16 节课、标出与已有计划重叠的日期，需要二次确认才真正写。`/coros-plan` 指令生成的新计划**只以文本形式返回**，不自动写入。
 
 ---
 
@@ -32,9 +32,9 @@
 | --- | --- | --- |
 | 账号 | 昵称、性别、身高、体重、生日 | `queryUserInfo` |
 | 设备 | 绑定的高驰设备名称、蓝牙 ID、型号、序列号、保修到期 | `queryDevices` |
-| 恢复 | 恢复百分比、状态等级、预计完全恢复时间 | `queryRecoveryStatus` |
-| 体能 | VO₂max、跑力等级、阈值配速、5K/10K/半马/全马预测 | `queryFitnessAssessmentOverview` |
-| 训练负荷 | 短期负荷、长期负荷、负荷比 | `queryTrainingLoadAssessment` |
+| 恢复 | 恢复百分比、状态等级、预计完全恢复时间 | `queryEvoLab`（section=recovery） |
+| 体能 | VO₂max、跑力等级、阈值配速、5K/10K/半马/全马预测 | `queryEvoLab`（section=overview） |
+| 训练负荷 | 短期负荷、长期负荷、负荷比 | `queryEvoLab`（section=trainingLoad） |
 | 运动记录 | 近 7 天活动的类型、日期、地点、距离、时长、配速、平均心率、卡路里 | `querySportRecords` |
 | 健康 | 逐日步数、卡路里、锻炼时长、压力、睡眠分期，以及静息心率与 HRV 基线 | `queryDailyHealthData` |
 | 训练安排 | 本周安排的训练课；账号里是否已有训练计划（整份四周计划的详情在「训练安排 → 详细」里看） | `queryTrainingSchedule`、`queryTrainingPlanLibrary` |
@@ -172,7 +172,7 @@ plugin_manager  action=install_bundle  target=dsh-coros-sport
 ## 数据与隐私
 
 - **密码不落盘**。密码只在你本机的浏览器环境里提交给高驰的登录页（`opencn.coros.com`），插件本身从不读取、不存储、不转发它。
-- **只保存令牌**。令牌存在 Harness 的 `credentials` 服务里（`CredentialKey = coros-sport:oauth`）；该服务不可用时退回 `~/.dsh-coros-sport/token.json`，文件权限 `0600`。
+- **只保存令牌**。令牌存在 Harness 的 `credentials` 服务里（`CredentialKey = coros-sport/oauth`）；该服务不可用时退回 `~/.dsh-coros-sport/token.json`，文件权限 `0600`。
 - **不经过第三方服务器**。所有请求从你的机器直连高驰官方端点（`mcpcn.coros.com` / `mcpeu.coros.com` / `mcpus.coros.com`），插件没有自建后端。
 - **退出登录会删除本机令牌**，并在高驰侧调用 `revoke` 端点尝试吊销。
 - 面板默认只读取数据。唯一会写入的路径是「训练计划」：它先发一次只读请求（列出整份四周计划 + 计划库里日期重叠的旧计划），再由你点击确认才调用高驰的 `createTrainingPlan` 写入一份计划。
@@ -253,6 +253,7 @@ dsh-coros-sport/
 node scripts/test-plan.mjs     # 39 项断言：日期归整、四周 16 节、payload 结构、periodization、窗口、失败即停
 node scripts/test-routes.mjs   # 用假 ctx 驱动 apply()，走完 8 条路由（加 --write 才真写）
 node scripts/test-client.mjs   # 手写 React 桩渲染组件：计划页的读取→确认→创建，以及看板 ↔ 计划页的进出
+node scripts/test-credential-key.mjs   # 凭据记录键必须用 <scope>/<id> 拼写
 ```
 
 **不开面板也能建计划**。宿主模块只在重启后重新加载，所以新路由要等重启才生效；在那之前（或任何时候）都可以用命令行，走的是同一套 `lib/plan-writer.js`：
